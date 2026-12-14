@@ -1,0 +1,98 @@
+/**
+ * Security Rule Verification Suite for MedNER Firestore Rules
+ * Validates the Dirty Dozen adversarial payloads against expected rule rejections.
+ */
+export const dirtyDozenSecurityCases = [
+  {
+    id: 'unauthenticated-write',
+    collection: 'prescriptions',
+    operation: 'create',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'unverified-email-write',
+    collection: 'users',
+    operation: 'create',
+    auth: { uid: 'uidA', token: { email_verified: false } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'identity-spoofing-create',
+    collection: 'prescriptions',
+    operation: 'create',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    payload: { userId: 'uidB', title: 'Spoofed' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'cross-user-get',
+    collection: 'users',
+    docId: 'uidB',
+    operation: 'get',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'blanket-list-scraping',
+    collection: 'prescriptions',
+    operation: 'list',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    expected: 'PERMISSION_DENIED_WITHOUT_OWNER_FILTER',
+  },
+  {
+    id: 'users-enumeration',
+    collection: 'users',
+    operation: 'list',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'shadow-ghost-field',
+    collection: 'prescriptions',
+    operation: 'create',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    payload: { userId: 'uidA', isDoctorApproved: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'owner-hijack-update',
+    collection: 'prescriptions',
+    operation: 'update',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    payload: { userId: 'uidB' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'value-poisoning-update',
+    collection: 'prescriptions',
+    operation: 'update',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    payload: { patientNotes: 'x'.repeat(2000) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'path-id-poisoning',
+    collection: 'prescriptions',
+    docId: 'bad$id*chars',
+    operation: 'create',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'timestamp-forgery',
+    collection: 'symptomAssessments',
+    operation: 'create',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 'array-exhaustion-denial-of-wallet',
+    collection: 'prescriptions',
+    operation: 'create',
+    auth: { uid: 'uidA', token: { email_verified: true } },
+    payload: { diseases: Array.from({ length: 100 }, (_, i) => `Disease ${i}`) },
+    expected: 'PERMISSION_DENIED',
+  },
+];

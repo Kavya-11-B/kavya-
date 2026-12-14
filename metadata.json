@@ -1,0 +1,6 @@
+{
+  "name": "MedNER",
+  "description": "AI-powered medical prescription understanding, Medical Named Entity Recognition, and symptom-based healthcare decision support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

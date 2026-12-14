@@ -1,0 +1,226 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+    function isBoundedStringList(arr, maxItems, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxItems
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'age', 'sex',
+          'allergies', 'medicalHistory', 'pregnancyStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'age', 'sex',
+          'allergies', 'medicalHistory', 'pregnancyStatus',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isBoundedString(data.displayName, 0, 120)
+        && isBoundedString(data.email, 3, 254)
+        && (data.age == null || (data.age is int && data.age >= 0 && data.age <= 125))
+        && data.sex in ['female', 'male', 'other', 'prefer_not_to_say']
+        && isBoundedString(data.allergies, 0, 500)
+        && isBoundedString(data.medicalHistory, 0, 1000)
+        && data.pregnancyStatus in ['not_applicable', 'not_pregnant', 'pregnant', 'breastfeeding', 'unsure']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrescriptionRecord(data) {
+      return data.keys().hasAll([
+          'userId', 'title', 'sourceType', 'rawTranscription', 'englishTranslation',
+          'overallConfidence', 'verificationFlagged', 'diseases', 'symptoms',
+          'medications', 'labTests', 'uncertainLines', 'safetyNotes',
+          'patientNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'title', 'sourceType', 'rawTranscription', 'englishTranslation',
+          'overallConfidence', 'verificationFlagged', 'diseases', 'symptoms',
+          'medications', 'labTests', 'uncertainLines', 'safetyNotes',
+          'patientNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isBoundedString(data.title, 1, 160)
+        && data.sourceType in ['handwritten', 'printed', 'mixed']
+        && isBoundedString(data.rawTranscription, 0, 4000)
+        && isBoundedString(data.englishTranslation, 0, 4000)
+        && data.overallConfidence in ['high', 'moderate', 'requires_verification']
+        && data.verificationFlagged is bool
+        && isBoundedStringList(data.diseases, 15, 200)
+        && isBoundedStringList(data.symptoms, 20, 200)
+        && data.medications is list
+        && data.medications.size() <= 20
+        && (data.medications.size() == 0 || (
+          data.medications[0] is map
+          && data.medications[0].keys().hasAll(['name', 'dosage', 'frequency', 'duration', 'purpose', 'precautions'])
+          && data.medications[0].keys().hasOnly(['name', 'dosage', 'frequency', 'duration', 'purpose', 'precautions'])
+          && isBoundedString(data.medications[0].name, 1, 160)
+          && isBoundedString(data.medications[0].dosage, 0, 120)
+          && isBoundedString(data.medications[0].frequency, 0, 120)
+          && isBoundedString(data.medications[0].duration, 0, 120)
+          && isBoundedString(data.medications[0].purpose, 0, 300)
+          && isBoundedString(data.medications[0].precautions, 0, 500)
+        ))
+        && isBoundedStringList(data.labTests, 15, 200)
+        && isBoundedStringList(data.uncertainLines, 20, 400)
+        && isBoundedStringList(data.safetyNotes, 15, 500)
+        && isBoundedString(data.patientNotes, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSymptomAssessment(data) {
+      return data.keys().hasAll([
+          'userId', 'primaryProblem', 'symptomsDescription', 'duration',
+          'severity', 'emergencyAlert', 'emergencyMessage', 'reportedSymptoms',
+          'possibleConditions', 'recommendations', 'patientContextSnapshot',
+          'patientNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'primaryProblem', 'symptomsDescription', 'duration',
+          'severity', 'emergencyAlert', 'emergencyMessage', 'reportedSymptoms',
+          'possibleConditions', 'recommendations', 'patientContextSnapshot',
+          'patientNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isBoundedString(data.primaryProblem, 1, 200)
+        && isBoundedString(data.symptomsDescription, 1, 2000)
+        && isBoundedString(data.duration, 1, 80)
+        && data.severity in ['mild', 'moderate', 'severe']
+        && data.emergencyAlert is bool
+        && isBoundedString(data.emergencyMessage, 0, 600)
+        && isBoundedStringList(data.reportedSymptoms, 20, 160)
+        && data.possibleConditions is list
+        && data.possibleConditions.size() <= 8
+        && (data.possibleConditions.size() == 0 || (
+          data.possibleConditions[0] is map
+          && data.possibleConditions[0].keys().hasAll(['name', 'likelihood', 'explanation', 'matchingSymptoms'])
+          && data.possibleConditions[0].keys().hasOnly(['name', 'likelihood', 'explanation', 'matchingSymptoms'])
+          && isBoundedString(data.possibleConditions[0].name, 1, 160)
+          && data.possibleConditions[0].likelihood in ['higher', 'moderate', 'lower']
+          && isBoundedString(data.possibleConditions[0].explanation, 0, 600)
+          && isBoundedStringList(data.possibleConditions[0].matchingSymptoms, 15, 120)
+        ))
+        && data.recommendations is map
+        && data.recommendations.keys().hasAll([
+          'medicineInformation', 'healthcareSuggestions', 'precautions',
+          'dietarySuggestions', 'doctorConsultation'
+        ])
+        && data.recommendations.keys().hasOnly([
+          'medicineInformation', 'healthcareSuggestions', 'precautions',
+          'dietarySuggestions', 'doctorConsultation'
+        ])
+        && isBoundedStringList(data.recommendations.medicineInformation, 10, 500)
+        && isBoundedStringList(data.recommendations.healthcareSuggestions, 10, 400)
+        && isBoundedStringList(data.recommendations.precautions, 10, 400)
+        && isBoundedStringList(data.recommendations.dietarySuggestions, 10, 400)
+        && isBoundedStringList(data.recommendations.doctorConsultation, 10, 400)
+        && data.patientContextSnapshot is map
+        && data.patientContextSnapshot.keys().hasAll(['age', 'sex', 'allergies', 'medicalHistory', 'pregnancyStatus'])
+        && data.patientContextSnapshot.keys().hasOnly(['age', 'sex', 'allergies', 'medicalHistory', 'pregnancyStatus'])
+        && (data.patientContextSnapshot.age == null || (data.patientContextSnapshot.age is int && data.patientContextSnapshot.age >= 0 && data.patientContextSnapshot.age <= 125))
+        && data.patientContextSnapshot.sex in ['female', 'male', 'other', 'prefer_not_to_say']
+        && isBoundedString(data.patientContextSnapshot.allergies, 0, 500)
+        && isBoundedString(data.patientContextSnapshot.medicalHistory, 0, 1000)
+        && data.patientContextSnapshot.pregnancyStatus in ['not_applicable', 'not_pregnant', 'pregnant', 'breastfeeding', 'unsure']
+        && isBoundedString(data.patientNotes, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'age', 'sex', 'allergies',
+          'medicalHistory', 'pregnancyStatus', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /prescriptions/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidPrescriptionRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(recordId)
+        && existing().userId == request.auth.uid
+        && isValidPrescriptionRecord(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'patientNotes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(recordId) && existing().userId == request.auth.uid;
+    }
+
+    match /symptomAssessments/{assessmentId} {
+      allow get: if isSignedIn() && isValidId(assessmentId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(assessmentId)
+        && isValidSymptomAssessment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(assessmentId)
+        && existing().userId == request.auth.uid
+        && isValidSymptomAssessment(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['patientNotes', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(assessmentId) && existing().userId == request.auth.uid;
+    }
+  }
+}

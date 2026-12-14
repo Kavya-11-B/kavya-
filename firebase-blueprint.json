@@ -1,0 +1,272 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private medical safety context and account profile for a MedNER user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "User email address (PII, owner-only)."
+        },
+        "age": {
+          "type": "integer",
+          "description": "Patient age in years for medication and symptom safety context."
+        },
+        "sex": {
+          "type": "string",
+          "enum": ["female", "male", "other", "prefer_not_to_say"],
+          "description": "Biological sex for clinical guidance context."
+        },
+        "allergies": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Known drug or food allergies."
+        },
+        "medicalHistory": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Existing chronic conditions or relevant medical history."
+        },
+        "pregnancyStatus": {
+          "type": "string",
+          "enum": ["not_applicable", "not_pregnant", "pregnant", "breastfeeding", "unsure"],
+          "description": "Pregnancy or lactation status for medication safety precautions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "sex", "allergies", "medicalHistory", "pregnancyStatus", "createdAt", "updatedAt"]
+    },
+    "PrescriptionRecord": {
+      "title": "PrescriptionRecord",
+      "description": "Saved prescription OCR transcription, plain-English translation, and Medical NER entities.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 160,
+          "minLength": 1,
+          "description": "Short label for the prescription analysis."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["handwritten", "printed", "mixed"],
+          "description": "Detected prescription format."
+        },
+        "rawTranscription": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Verbatim OCR text extracted from prescription."
+        },
+        "englishTranslation": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Plain-English conversion expanding medical abbreviations."
+        },
+        "overallConfidence": {
+          "type": "string",
+          "enum": ["high", "moderate", "requires_verification"],
+          "description": "Overall OCR legibility assessment."
+        },
+        "verificationFlagged": {
+          "type": "boolean",
+          "description": "True if uncertain handwriting requires manual pharmacist or doctor verification."
+        },
+        "diseases": {
+          "type": "array",
+          "description": "Extracted disease/diagnosis names (max 15)."
+        },
+        "symptoms": {
+          "type": "array",
+          "description": "Extracted symptom terms (max 20)."
+        },
+        "medications": {
+          "type": "array",
+          "description": "Structured medication objects with dosage, frequency, duration, purpose, and precautions (max 20)."
+        },
+        "labTests": {
+          "type": "array",
+          "description": "Extracted lab tests and medical procedures (max 15)."
+        },
+        "uncertainLines": {
+          "type": "array",
+          "description": "Lines flagged as uncertain handwriting for manual review (max 20)."
+        },
+        "safetyNotes": {
+          "type": "array",
+          "description": "Patient-context safety precautions (max 15)."
+        },
+        "patientNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional user notes saved alongside the analysis."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "sourceType",
+        "rawTranscription",
+        "englishTranslation",
+        "overallConfidence",
+        "verificationFlagged",
+        "diseases",
+        "symptoms",
+        "medications",
+        "labTests",
+        "uncertainLines",
+        "safetyNotes",
+        "patientNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SymptomAssessment": {
+      "title": "SymptomAssessment",
+      "description": "Saved AI-based symptom analysis, possible conditions, and medical guidance.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID."
+        },
+        "primaryProblem": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1,
+          "description": "Primary reported health problem."
+        },
+        "symptomsDescription": {
+          "type": "string",
+          "maxLength": 2000,
+          "minLength": 1,
+          "description": "User-reported symptoms in plain English."
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 80,
+          "minLength": 1,
+          "description": "Duration of symptoms."
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["mild", "moderate", "severe"],
+          "description": "Self-reported symptom severity."
+        },
+        "emergencyAlert": {
+          "type": "boolean",
+          "description": "Whether red-flag symptoms warrant immediate emergency care."
+        },
+        "emergencyMessage": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Emergency warning instructions if emergencyAlert is true."
+        },
+        "reportedSymptoms": {
+          "type": "array",
+          "description": "NLP-normalized symptom entities (max 20)."
+        },
+        "possibleConditions": {
+          "type": "array",
+          "description": "Possible conditions with confidence/uncertainty and explanations (max 8)."
+        },
+        "recommendations": {
+          "type": "object",
+          "description": "Structured 6-pillar guidance: medicineInformation, healthcareSuggestions, precautions, dietarySuggestions, doctorConsultation."
+        },
+        "patientContextSnapshot": {
+          "type": "object",
+          "description": "Snapshot of age, sex, allergies, medical history, and pregnancy status used for the assessment."
+        },
+        "patientNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional user notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update."
+        }
+      },
+      "required": [
+        "userId",
+        "primaryProblem",
+        "symptomsDescription",
+        "duration",
+        "severity",
+        "emergencyAlert",
+        "emergencyMessage",
+        "reportedSymptoms",
+        "possibleConditions",
+        "recommendations",
+        "patientContextSnapshot",
+        "patientNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user medical safety profile isolated strictly to the owning user."
+    },
+    "/prescriptions/{recordId}": {
+      "schema": { "$ref": "#/entities/PrescriptionRecord" },
+      "description": "Saved prescription OCR and Medical NER analysis documents owned by a user."
+    },
+    "/symptomAssessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/SymptomAssessment" },
+      "description": "Saved symptom analysis and healthcare guidance documents owned by a user."
+    }
+  }
+}
